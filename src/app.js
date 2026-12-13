@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const authRoutes = require("./routes/auth.routes");
+const eventRoutes = require("./routes/events.routes");
 
 const app = express();
 
@@ -13,7 +14,7 @@ app.get("/", (req, res) => {
   });
 });
 
-// Mount authentication routes
 app.use("/api/auth", authRoutes);
+app.use("/api/events", eventRoutes);
 
 module.exports = app;
