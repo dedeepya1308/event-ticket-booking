@@ -22,4 +22,12 @@ router.get(
 );
 
 
+router.get(
+  "/search",
+  authMiddleware,
+  eventController.searchEvents
+);
+
+
+
 module.exports = router;

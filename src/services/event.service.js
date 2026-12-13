@@ -50,5 +50,51 @@ const getUpcomingEvents = async () => {
 };
 
 
+const searchEvents = async ({ name, category, venue }) => {
+  const where = {
+    dateTime: {
+      gt: new Date(),
+    },
+  };
 
-module.exports = { createEvent, getUpcomingEvents };
+  if (name) {
+    where.name = {
+      contains: name,
+    };
+  }
+
+  if (category) {
+    where.category = category;
+  }
+
+  if (venue) {
+    where.venue = {
+      contains: venue,
+    };
+  }
+
+  const events = await prisma.event.findMany({
+    where,
+    orderBy: {
+      dateTime: "asc",
+    },
+    select: {
+      id: true,
+      eventCode: true,
+      name: true,
+      venue: true,
+      category: true,
+      dateTime: true,
+      ticketPrice: true,
+      totalSeats: true,
+      availableSeats: true,
+      createdAt: true,
+    },
+  });
+
+  return events;
+};
+
+
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents };

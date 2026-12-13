@@ -44,4 +44,24 @@ const getUpcomingEvents = async (req, res, next) => {
   }
 };
 
-module.exports = { createEvent, getUpcomingEvents };
+
+const searchEvents = async (req, res, next) => {
+  try {
+    const { name, category, venue } = req.query;
+
+    const events = await eventService.searchEvents({
+      name,
+      category,
+      venue,
+    });
+
+    return res.status(200).json({
+      message: "Events retrieved successfully",
+      events,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents };
