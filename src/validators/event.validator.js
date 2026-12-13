@@ -38,4 +38,10 @@ const updateEventSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided",
   });
-module.exports = { createEventSchema, updateEventSchema };
+
+  const addSeatsSchema = z.object({
+  seats: z.number().int().positive(
+    "Additional seats must be a positive integer"
+  ),
+});
+module.exports = { createEventSchema, updateEventSchema, addSeatsSchema };

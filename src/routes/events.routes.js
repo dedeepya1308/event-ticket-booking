@@ -42,4 +42,10 @@ router.delete(
   eventController.deleteEvent
 );
 
+router.post(
+  "/:id/add-seats",
+  authMiddleware,
+  adminMiddleware,
+  eventController.addSeats
+);
 module.exports = router;

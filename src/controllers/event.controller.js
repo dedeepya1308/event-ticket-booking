@@ -2,9 +2,10 @@
 const {
   createEventSchema,
   updateEventSchema,
+  addSeatsSchema,
 } = require("../validators/event.validator");
-const eventService = require("../services/event.service");
 
+const eventService = require("../services/event.service");
 const createEvent = async (req, res, next) => {
   try {
     const validationResult = createEventSchema.safeParse(req.body);
@@ -134,4 +135,46 @@ const deleteEvent = async (req, res, next) => {
     return next(error);
   }
 };
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };
+
+const addSeats = async (req, res, next) => {
+  try {
+    const eventId = Number(req.params.id);
+
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      return res.status(400).json({
+        message: "Invalid event ID",
+      });
+    }
+
+    const validationResult = addSeatsSchema.safeParse(req.body);
+
+    if (!validationResult.success) {
+      return res.status(400).json({
+        message: "Validation failed",
+        errors: validationResult.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const event = await eventService.addSeats(
+      eventId,
+      validationResult.data.seats
+    );
+
+    return res.status(200).json({
+      message: "Seats added successfully",
+      event,
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({
+        message: error.message,
+      });
+    }
+
+    return next(error);
+  }
+};
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats };

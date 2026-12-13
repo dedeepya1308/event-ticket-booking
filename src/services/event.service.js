@@ -167,4 +167,32 @@ const deleteEvent = async (eventId) => {
   });
 };
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };
+const addSeats = async (eventId, additionalSeats) => {
+  return prisma.$transaction(async (tx) => {
+    const existingEvent = await tx.event.findUnique({
+      where: { id: eventId },
+    });
+
+    if (!existingEvent) {
+      const error = new Error("Event not found");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const updatedEvent = await tx.event.update({
+      where: { id: eventId },
+      data: {
+        totalSeats: {
+          increment: additionalSeats,
+        },
+        availableSeats: {
+          increment: additionalSeats,
+        },
+      },
+    });
+
+    return updatedEvent;
+  });
+};
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats };
