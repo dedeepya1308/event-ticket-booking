@@ -21,4 +21,34 @@ const createEvent = async (eventData) => {
   return event;
 };
 
-module.exports = { createEvent };
+
+const getUpcomingEvents = async () => {
+  const events = await prisma.event.findMany({
+    where: {
+      dateTime: {
+        gt: new Date(),
+      },
+    },
+    orderBy: {
+      dateTime: "asc",
+    },
+    select: {
+      id: true,
+      eventCode: true,
+      name: true,
+      venue: true,
+      category: true,
+      dateTime: true,
+      ticketPrice: true,
+      totalSeats: true,
+      availableSeats: true,
+      createdAt: true,
+    },
+  });
+
+  return events;
+};
+
+
+
+module.exports = { createEvent, getUpcomingEvents };

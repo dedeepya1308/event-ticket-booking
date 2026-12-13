@@ -29,4 +29,19 @@ const createEvent = async (req, res, next) => {
   }
 };
 
-module.exports = { createEvent };
+
+const getUpcomingEvents = async (req, res, next) => {
+  try {
+    const events = await eventService.getUpcomingEvents();
+
+    return res.status(200).json({
+      message: "Upcoming events retrieved successfully",
+      events,
+    });
+  } catch (error) {
+
+    return next(error);
+  }
+};
+
+module.exports = { createEvent, getUpcomingEvents };

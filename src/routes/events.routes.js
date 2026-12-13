@@ -15,4 +15,11 @@ router.post(
   eventController.createEvent
 );
 
+router.get(
+  "/",
+  authMiddleware,
+  eventController.getUpcomingEvents
+);
+
+
 module.exports = router;
