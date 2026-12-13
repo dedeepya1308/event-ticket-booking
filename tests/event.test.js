@@ -531,3 +531,129 @@ describe("Search Events API", () => {
   });
 });
 
+
+describe("PUT /api/events/:id - Update Event", () => {
+  const createTestEvent = async () => {
+    return prisma.event.create({
+      data: {
+        eventCode: `EVT-UPDATE-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        name: "Original Event",
+        venue: "Original Venue",
+        category: "Music",
+        dateTime: new Date("2099-06-15T10:00:00.000Z"),
+        ticketPrice: 500,
+        totalSeats: 100,
+        availableSeats: 80,
+      },
+    });
+  };
+
+  test("should allow an admin to update event details", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "Updated Event",
+        venue: "Updated Venue",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.name).toBe("Updated Event");
+    expect(response.body.event.venue).toBe("Updated Venue");
+  });
+
+  test("should preserve available seats when updating other event details", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "New Event Name",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.availableSeats).toBe(80);
+  });
+
+  test("should correctly adjust available seats when total seats increase", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        totalSeats: 120,
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.totalSeats).toBe(120);
+    expect(response.body.event.availableSeats).toBe(100);
+  });
+
+  test("should prevent a normal user from updating an event", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${userToken}`)
+      .send({
+        name: "Unauthorized Update",
+      });
+
+    expect(response.status).toBe(403);
+  });
+
+  test("should reject an unauthenticated update request", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .send({
+        name: "Unauthorized Update",
+      });
+
+    expect(response.status).toBe(401);
+  });
+
+  test("should return 404 when the event does not exist", async () => {
+    const response = await request(app)
+      .put("/api/events/99999")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "Updated Event",
+      });
+
+    expect(response.status).toBe(404);
+  });
+
+  test("should reject a negative ticket price", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        ticketPrice: -100,
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  test("should reject zero total seats", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        totalSeats: 0,
+      });
+
+    expect(response.status).toBe(400);
+  });
+});
+
+
