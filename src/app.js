@@ -3,6 +3,7 @@ const cors = require("cors");
 const authRoutes = require("./routes/auth.routes");
 const eventRoutes = require("./routes/events.routes");
 const bookingRoutes = require("./routes/booking.routes");
+const errorMiddleware = require("./middleware/error.middleware");
 const app = express();
 
 app.use(cors());
