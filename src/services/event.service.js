@@ -95,6 +95,45 @@ const searchEvents = async ({ name, category, venue }) => {
   return events;
 };
 
+const updateEvent = async (eventId, updateData) => {
+  return prisma.$transaction(async (tx) => {
+    const existingEvent = await tx.event.findUnique({
+      where: { id: eventId },
+    });
+
+    if (!existingEvent) {
+      const error = new Error("Event not found");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const data = { ...updateData };
+
+    if (updateData.dateTime) {
+      data.dateTime = new Date(updateData.dateTime);
+    }
+
+    if (updateData.totalSeats !== undefined) {
+      const bookedSeats =
+        existingEvent.totalSeats - existingEvent.availableSeats;
+
+      if (updateData.totalSeats < bookedSeats) {
+        const error = new Error(
+          "Total seats cannot be less than already booked seats"
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      data.availableSeats = updateData.totalSeats - bookedSeats;
+    }
+
+    return tx.event.update({
+      where: { id: eventId },
+      data,
+    });
+  });
+};
 
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents };
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent };

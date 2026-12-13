@@ -1,10 +1,12 @@
 
-const { createEventSchema } = require("../validators/event.validator");
+const {
+  createEventSchema,
+  updateEventSchema,
+} = require("../validators/event.validator");
 const eventService = require("../services/event.service");
 
 const createEvent = async (req, res, next) => {
   try {
-    // Validate incoming event details
     const validationResult = createEventSchema.safeParse(req.body);
 
     if (!validationResult.success) {
@@ -17,7 +19,6 @@ const createEvent = async (req, res, next) => {
       });
     }
 
-    // Create event using the service
     const event = await eventService.createEvent(validationResult.data);
 
     return res.status(201).json({
@@ -64,4 +65,47 @@ const searchEvents = async (req, res, next) => {
   }
 };
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents };
+const updateEvent = async (req, res, next) => {
+  try {
+    const validationResult = updateEventSchema.safeParse(req.body);
+
+    if (!validationResult.success) {
+      return res.status(400).json({
+        message: "Validation failed",
+        errors: validationResult.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const eventId = Number(req.params.id);
+
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      return res.status(400).json({
+        message: "Invalid event ID",
+      });
+    }
+
+    const event = await eventService.updateEvent(
+      eventId,
+      validationResult.data
+    );
+
+    return res.status(200).json({
+      message: "Event updated successfully",
+      event,
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({ message: error.message });
+    }
+
+    if (error.statusCode === 400) {
+      return res.status(400).json({ message: error.message });
+    }
+
+    return next(error);
+  }
+};
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent };
