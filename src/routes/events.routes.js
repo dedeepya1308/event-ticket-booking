@@ -5,6 +5,7 @@ const authMiddleware = require("../middleware/auth.middleware");
 const adminMiddleware = require("../middleware/admin.middleware");
 
 const eventController = require("../controllers/event.controller");
+const bookingController = require("../controllers/booking.controller");
 
 const router = express.Router();
 
@@ -47,5 +48,11 @@ router.post(
   authMiddleware,
   adminMiddleware,
   eventController.addSeats
+);
+
+router.post(
+  "/:id/book",
+  authMiddleware,
+  bookingController.createBooking
 );
 module.exports = router;
