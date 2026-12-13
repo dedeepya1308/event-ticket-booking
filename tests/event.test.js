@@ -758,3 +758,120 @@ describe("DELETE /api/events/:id - Delete Event", () => {
     expect(response.status).toBe(409);
   });
 });
+
+
+describe("POST /api/events/:id/add-seats - Add Seats", () => {
+  test("should allow an admin to add seats to an event", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.totalSeats).toBe(150);
+    expect(response.body.event.availableSeats).toBe(150);
+  });
+
+  test("should preserve already booked seats when adding seats", async () => {
+    const event = await createTestEvent();
+
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { availableSeats: 80 },
+    });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.totalSeats).toBe(150);
+    expect(response.body.event.availableSeats).toBe(130);
+  });
+
+  test("should reject adding seats by a normal user", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${userToken}`)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(403);
+  });
+
+  test("should reject an unauthenticated request", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(401);
+  });
+
+  test("should return 404 when the event does not exist", async () => {
+    const response = await request(app)
+      .post("/api/events/999999/add-seats")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(404);
+  });
+
+  test("should reject zero additional seats", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 0 });
+
+    expect(response.status).toBe(400);
+  });
+
+  test("should reject negative additional seats", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: -10 });
+
+    expect(response.status).toBe(400);
+  });
+
+  test("should reject a non-integer number of seats", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 10.5 });
+
+    expect(response.status).toBe(400);
+  });
+
+  test("should reject an invalid event ID", async () => {
+    const response = await request(app)
+      .post("/api/events/invalid/add-seats")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 50 });
+
+    expect(response.status).toBe(400);
+  });
+
+  test("should reject a request without the seats field", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({});
+
+    expect(response.status).toBe(400);
+  });
+});
