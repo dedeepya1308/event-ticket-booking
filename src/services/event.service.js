@@ -135,5 +135,36 @@ const updateEvent = async (eventId, updateData) => {
   });
 };
 
+const deleteEvent = async (eventId) => {
+  return prisma.$transaction(async (tx) => {
+    const existingEvent = await tx.event.findUnique({
+      where: { id: eventId },
+    });
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent };
+    if (!existingEvent) {
+      const error = new Error("Event not found");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const bookingCount = await tx.booking.count({
+      where: { eventId },
+    });
+
+    if (bookingCount > 0) {
+      const error = new Error(
+        "Cannot delete an event with existing bookings"
+      );
+      error.statusCode = 409;
+      throw error;
+    }
+
+    await tx.event.delete({
+      where: { id: eventId },
+    });
+
+    return true;
+  });
+};
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };

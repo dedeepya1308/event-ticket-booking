@@ -28,12 +28,18 @@ router.get(
   eventController.searchEvents
 );
 
-// Admin-only event update
 router.put(
   "/:id",
   authMiddleware,
   adminMiddleware,
   eventController.updateEvent
+);
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  adminMiddleware,
+  eventController.deleteEvent
 );
 
 module.exports = router;

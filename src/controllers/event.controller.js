@@ -108,4 +108,30 @@ const updateEvent = async (req, res, next) => {
     return next(error);
   }
 };
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent };
+
+const deleteEvent = async (req, res, next) => {
+  try {
+    const eventId = Number(req.params.id);
+
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      return res.status(400).json({
+        message: "Invalid event ID",
+      });
+    }
+
+    await eventService.deleteEvent(eventId);
+
+    return res.status(200).json({
+      message: "Event deleted successfully",
+    });
+  } catch (error) {
+    if (error.statusCode === 404 || error.statusCode === 409) {
+      return res.status(error.statusCode).json({
+        message: error.message,
+      });
+    }
+
+    return next(error);
+  }
+};
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };
