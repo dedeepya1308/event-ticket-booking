@@ -83,7 +83,55 @@ const getUserBookings = async (userId) => {
   return bookings;
 };
 
+
+const cancelBooking = async (userId, bookingId) => {
+  return prisma.$transaction(async (tx) => {
+    const booking = await tx.booking.findUnique({
+      where: { id: bookingId },
+    });
+
+    if (!booking) {
+      const error = new Error("Booking not found");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    if (booking.userId !== userId) {
+      const error = new Error("You cannot cancel another user's booking");
+      error.statusCode = 403;
+      throw error;
+    }
+
+    if (booking.status === "CANCELLED") {
+      const error = new Error("Booking is already cancelled");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: { status: "CANCELLED" },
+    });
+
+    await tx.event.update({
+      where: { id: booking.eventId },
+      data: {
+        availableSeats: {
+          increment: booking.tickets,
+        },
+      },
+    });
+
+    return {
+      ...booking,
+      status: "CANCELLED",
+    };
+  });
+};
+
+
 module.exports = {
   bookTickets,
   getUserBookings,
+  cancelBooking,
 };

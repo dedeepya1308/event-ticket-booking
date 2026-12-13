@@ -17,6 +17,11 @@ router.get(
   bookingController.getMyBookings
 );
 
+router.post(
+  "/:id/cancel",
+  authMiddleware,
+  bookingController.cancelMyBooking
+);
 
 
 
