@@ -99,4 +99,31 @@ describe("User Registration API", () => {
 
     expect(response.statusCode).toBe(400);
   });
+
+test("should return 409 when database detects a duplicate email during creation", async () => {
+  const prisma = require("../src/config/database");
+
+  const createSpy = jest
+    .spyOn(prisma.user, "create")
+    .mockRejectedValue({
+      code: "P2002",
+    });
+
+  const response = await request(app)
+    .post("/api/auth/register")
+    .send({
+      name: "Test User",
+      email: "race@example.com",
+      password: "password123",
+    });
+
+  expect(response.status).toBe(409);
+  expect(response.body.message).toBe(
+    "Email is already registered"
+  );
+
+  createSpy.mockRestore();
 });
+
+});
+
