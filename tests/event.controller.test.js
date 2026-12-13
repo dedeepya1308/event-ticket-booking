@@ -92,4 +92,48 @@ describe("Event Controller - Error Handling", () => {
 
     expect(next).toHaveBeenCalledWith(error);
   });
+    test("should return 400 when event update service throws a validation error", async () => {
+  const error = new Error("Total seats cannot be less than booked seats");
+  error.statusCode = 400;
+
+  eventService.updateEvent.mockRejectedValue(error);
+  req.body = { name: "Updated Event" };
+
+  await eventController.updateEvent(req, res, next);
+
+  expect(res.status).toHaveBeenCalledWith(400);
+  expect(res.json).toHaveBeenCalledWith({
+    message: "Total seats cannot be less than booked seats",
+  });
+  expect(next).not.toHaveBeenCalled();
+    });
+    test("should return 404 when adding seats to a nonexistent event", async () => {
+  const error = new Error("Event not found");
+  error.statusCode = 404;
+
+  eventService.addSeats.mockRejectedValue(error);
+  req.body = { seats: 10 };
+
+  await eventController.addSeats(req, res, next);
+
+  expect(res.status).toHaveBeenCalledWith(404);
+  expect(res.json).toHaveBeenCalledWith({
+    message: "Event not found",
+  });
+  expect(next).not.toHaveBeenCalled();
+    });
+    test("should reject an invalid event ID during event update", async () => {
+  req.params.id = "invalid";
+  req.body = { name: "Updated Event" };
+
+  await eventController.updateEvent(req, res, next);
+
+  expect(res.status).toHaveBeenCalledWith(400);
+  expect(res.json).toHaveBeenCalledWith({
+    message: "Invalid event ID",
+  });
+  expect(eventService.updateEvent).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+});
+
 });
