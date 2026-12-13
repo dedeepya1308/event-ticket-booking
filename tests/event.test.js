@@ -335,3 +335,199 @@ describe("Get Upcoming Events API", () => {
     });
   });
 });
+
+
+describe("Search Events API", () => {
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
+
+    const admin = await prisma.user.create({
+      data: {
+        name: "Admin",
+        email: "searchadmin@example.com",
+        password: "hashedpassword",
+        role: "ADMIN",
+      },
+    });
+
+    const user = await prisma.user.create({
+      data: {
+        name: "User",
+        email: "searchuser@example.com",
+        password: "hashedpassword",
+        role: "USER",
+      },
+    });
+
+    adminToken = jwt.sign(
+      { userId: admin.id, role: admin.role },
+      process.env.JWT_SECRET
+    );
+
+    userToken = jwt.sign(
+      { userId: user.id, role: user.role },
+      process.env.JWT_SECRET
+    );
+  });
+
+  test("should search events by name", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-SEARCH01",
+        name: "Rock Music Festival",
+        venue: "Hyderabad",
+        category: "Music",
+        dateTime: new Date("2099-06-15T10:00:00.000Z"),
+        ticketPrice: 500,
+        totalSeats: 200,
+        availableSeats: 200,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events/search?name=Rock")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+    expect(response.body.events[0].name).toBe("Rock Music Festival");
+  });
+
+  test("should search event names without case sensitivity", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-SEARCH02",
+        name: "Rock Music Festival",
+        venue: "Hyderabad",
+        category: "Music",
+        dateTime: new Date("2099-06-15T10:00:00.000Z"),
+        ticketPrice: 500,
+        totalSeats: 200,
+        availableSeats: 200,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events/search?name=rock")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+  });
+
+  test("should filter events by category", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-SEARCH03",
+        name: "Tech Conference",
+        venue: "Hyderabad",
+        category: "Technology",
+        dateTime: new Date("2099-06-15T10:00:00.000Z"),
+        ticketPrice: 700,
+        totalSeats: 100,
+        availableSeats: 100,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events/search?category=Technology")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+    expect(response.body.events[0].category).toBe("Technology");
+  });
+
+  test("should search events by venue", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-SEARCH04",
+        name: "Music Night",
+        venue: "Hyderabad Convention Center",
+        category: "Music",
+        dateTime: new Date("2099-06-15T10:00:00.000Z"),
+        ticketPrice: 500,
+        totalSeats: 200,
+        availableSeats: 200,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events/search?venue=Hyderabad")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+  });
+
+  test("should support multiple search filters together", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-SEARCH05",
+        name: "Technology Summit",
+        venue: "Hyderabad",
+        category: "Technology",
+        dateTime: new Date("2099-06-15T10:00:00.000Z"),
+        ticketPrice: 700,
+        totalSeats: 100,
+        availableSeats: 100,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events/search?name=Technology&category=Technology")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+  });
+
+  test("should exclude past events from search results", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-SEARCH06",
+        name: "Past Music Festival",
+        venue: "Hyderabad",
+        category: "Music",
+        dateTime: new Date("2020-01-01T10:00:00.000Z"),
+        ticketPrice: 500,
+        totalSeats: 200,
+        availableSeats: 200,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events/search?category=Music")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(0);
+  });
+
+  test("should return an empty array when no matching events exist", async () => {
+    const response = await request(app)
+      .get("/api/events/search?name=NonExistent")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toEqual([]);
+  });
+
+  test("should reject event search without authentication", async () => {
+    const response = await request(app)
+      .get("/api/events/search?name=Music");
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  test("should allow an admin to search events", async () => {
+    const response = await request(app)
+      .get("/api/events/search?name=Music")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.statusCode).toBe(200);
+  });
+});
+
