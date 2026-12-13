@@ -9,6 +9,25 @@ const prisma = require("../src/config/database");
 afterAll(async () => {
   await prisma.$disconnect();
 });
+
+const createTestEvent = async () => {
+  return prisma.event.create({
+    data: {
+      eventCode: `EVT-DELETE-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 8)
+        .toUpperCase()}`,
+      name: "Test Delete Event",
+      venue: "Test Venue",
+      category: "Music",
+      dateTime: new Date("2099-06-15T10:00:00.000Z"),
+      ticketPrice: 500,
+      totalSeats: 100,
+      availableSeats: 100,
+    },
+  });
+};
+
 describe("Event Creation API", () => {
   let adminToken;
   let userToken;
@@ -657,3 +676,85 @@ describe("PUT /api/events/:id - Update Event", () => {
 });
 
 
+describe("DELETE /api/events/:id - Delete Event", () => {
+  test("should allow an admin to delete an event", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .delete(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.message).toBe("Event deleted successfully");
+
+    const deletedEvent = await prisma.event.findUnique({
+      where: { id: event.id },
+    });
+
+    expect(deletedEvent).toBeNull();
+  });
+
+  test("should prevent a normal user from deleting an event", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .delete(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  test("should reject an unauthenticated delete request", async () => {
+    const event = await createTestEvent();
+
+    const response = await request(app)
+      .delete(`/api/events/${event.id}`);
+
+    expect(response.status).toBe(401);
+  });
+
+  test("should return 404 when the event does not exist", async () => {
+    const response = await request(app)
+      .delete("/api/events/999999")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(404);
+  });
+
+  test("should reject an invalid event ID", async () => {
+    const response = await request(app)
+      .delete("/api/events/invalid")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(400);
+  });
+
+  test("should prevent deletion of an event with existing bookings", async () => {
+    const event = await createTestEvent();
+
+    const user = await prisma.user.create({
+      data: {
+        name: "Booking User",
+        email: "bookinguser@example.com",
+        password: "hashedpassword",
+        role: "USER",
+      },
+    });
+
+    await prisma.booking.create({
+      data: {
+        userId: user.id,
+        eventId: event.id,
+        tickets: 2,
+        totalAmount: event.ticketPrice * 2,
+        status: "CONFIRMED",
+      },
+    });
+
+    const response = await request(app)
+      .delete(`/api/events/${event.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(409);
+  });
+});
