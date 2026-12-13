@@ -57,6 +57,33 @@ const bookTickets = async (userId, eventId, tickets) => {
   });
 };
 
+const getUserBookings = async (userId) => {
+  const bookings = await prisma.booking.findMany({
+    where: {
+      userId,
+    },
+    include: {
+      event: {
+        select: {
+          id: true,
+          eventCode: true,
+          name: true,
+          venue: true,
+          category: true,
+          dateTime: true,
+          ticketPrice: true,
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+
+  return bookings;
+};
+
 module.exports = {
   bookTickets,
+  getUserBookings,
 };

@@ -42,6 +42,23 @@ const createBooking = async (req, res, next) => {
   }
 };
 
+
+const getMyBookings = async (req, res, next) => {
+  try {
+    const bookings = await bookingService.getUserBookings(
+      req.user.userId
+    );
+
+    return res.status(200).json({
+      bookings,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+
 module.exports = {
   createBooking,
+  getMyBookings,
 };
