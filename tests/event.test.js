@@ -6,6 +6,9 @@ const jwt = require("jsonwebtoken");
 const app = require("../src/app");
 const prisma = require("../src/config/database");
 
+afterAll(async () => {
+  await prisma.$disconnect();
+});
 describe("Event Creation API", () => {
   let adminToken;
   let userToken;
@@ -59,9 +62,6 @@ describe("Event Creation API", () => {
     );
   });
 
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
 
   test("should allow an admin to create an event", async () => {
     const response = await request(app)
@@ -169,5 +169,169 @@ describe("Event Creation API", () => {
       });
 
     expect(response.statusCode).toBe(400);
+  });
+});
+
+
+
+describe("Get Upcoming Events API", () => {
+  let adminToken;
+  let userToken;
+
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
+
+    const admin = await prisma.user.create({
+      data: {
+        name: "Admin",
+        email: "admin@example.com",
+        password: "hashedpassword",
+        role: "ADMIN",
+      },
+    });
+
+    const user = await prisma.user.create({
+      data: {
+        name: "John",
+        email: "john@example.com",
+        password: "hashedpassword",
+        role: "USER",
+      },
+    });
+
+    adminToken = jwt.sign(
+      { userId: admin.id, role: admin.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+
+    userToken = jwt.sign(
+      { userId: user.id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+  });
+
+  test("should allow an authenticated user to retrieve upcoming events", async () => {
+    const response = await request(app)
+      .get("/api/events")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(Array.isArray(response.body.events)).toBe(true);
+  });
+
+  test("should allow an admin to retrieve upcoming events", async () => {
+    const response = await request(app)
+      .get("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(Array.isArray(response.body.events)).toBe(true);
+  });
+
+  test("should reject requests without authentication", async () => {
+    const response = await request(app).get("/api/events");
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  test("should exclude past events", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-PAST001",
+        name: "Past Event",
+        venue: "Hyderabad",
+        category: "Technology",
+        dateTime: new Date("2020-01-01T10:00:00.000Z"),
+        ticketPrice: 1000,
+        totalSeats: 100,
+        availableSeats: 100,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(0);
+  });
+
+  test("should return upcoming events sorted by date", async () => {
+    await prisma.event.createMany({
+      data: [
+        {
+          eventCode: "EVT-LATER001",
+          name: "Later Event",
+          venue: "Hyderabad",
+          category: "Technology",
+          dateTime: new Date("2099-12-15T10:00:00.000Z"),
+          ticketPrice: 1500,
+          totalSeats: 100,
+          availableSeats: 100,
+        },
+        {
+          eventCode: "EVT-SOON001",
+          name: "Sooner Event",
+          venue: "Bangalore",
+          category: "Music",
+          dateTime: new Date("2099-06-15T10:00:00.000Z"),
+          ticketPrice: 1000,
+          totalSeats: 50,
+          availableSeats: 50,
+        },
+      ],
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(2);
+    expect(response.body.events[0].name).toBe("Sooner Event");
+    expect(response.body.events[1].name).toBe("Later Event");
+  });
+
+  test("should return an empty array when no upcoming events exist", async () => {
+    const response = await request(app)
+      .get("/api/events")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toEqual([]);
+  });
+
+  test("should return the required event details", async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: "EVT-DETAIL01",
+        name: "Cloud Summit",
+        venue: "Hyderabad",
+        category: "Technology",
+        dateTime: new Date("2099-08-15T10:00:00.000Z"),
+        ticketPrice: 2000,
+        totalSeats: 200,
+        availableSeats: 150,
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/events")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events[0]).toMatchObject({
+      eventCode: "EVT-DETAIL01",
+      name: "Cloud Summit",
+      venue: "Hyderabad",
+      category: "Technology",
+      ticketPrice: 2000,
+      totalSeats: 200,
+      availableSeats: 150,
+    });
   });
 });
